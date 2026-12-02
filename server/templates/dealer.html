@@ -21,6 +21,7 @@
  {%- if videos %}<div class="ir"><dt>{{ I("video", 16) }}Videos</dt>{% for v in videos %}<dd class="vid"><span>{{ I("play", 12) }}</span><a href="{{ v.src }}">{{ v.lbl }}</a></dd>{% endfor %}</div>{% endif %}
  {%- if note %}<div class="ir"><dt>{{ I("clip", 16) }}Inspector's note</dt><dd class="neu"><span>–</span><div class="dtxt">{{ note }}</div></dd></div>{% endif %}
 </dl></section>
+{% if tesla %}<section class="d-sec" id="d-vhs"><h2>Vehicle Health Status</h2>{{ m.vhs(tesla) }}</section>{% endif %}
 <section class="d-sec" id="d-specs"><h2>Vehicle Details</h2><dl class="spec2">{% for k, v in specs %}<div><dt>{{ k }}</dt><dd>{{ v if v is not none and v != "" else "–" }}</dd></div>{% endfor %}</dl></section>
 {% endblock %}
 {% block scripts %}<script>

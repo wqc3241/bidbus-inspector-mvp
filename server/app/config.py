@@ -33,3 +33,6 @@ SCHEDULER_URL = os.environ.get("SCHEDULER_URL", "")
 # car brief from the Bidbus admin API (one admin sign-in token, copied from admin.bidbus.com)
 BIDBUS_API_URL = os.environ.get("BIDBUS_API_URL", "https://api.bidbus.com")
 BIDBUS_ADMIN_TOKEN = os.environ.get("BIDBUS_ADMIN_TOKEN", "")
+# Tesla Vehicle Condition Report (app/tesla.py): the Tesla report service's seller site and its INTERNAL_KEY
+TESLA_REPORT_URL = os.environ.get("TESLA_REPORT_URL", "").rstrip("/")
+TESLA_REPORT_KEY = os.environ.get("TESLA_REPORT_KEY", "")

@@ -15,10 +15,10 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ai, bidbus, config, email, hotspots, reports, spin, storage, team
+from . import ai, bidbus, config, email, hotspots, reports, spin, storage, team, tesla
 from .cr import build_cr
 from .db import File as FileRow
-from .db import Inspection, SessionLocal, get_session, now
+from .db import Inspection, SessionLocal, TeslaLink, get_session, now
 from .vin import decode
 
 log = logging.getLogger(__name__)
@@ -331,6 +331,64 @@ def resend_email(inspection_id: InspectionId, s: DB, me: Me):
         raise HTTPException(status_code=502, detail="Email not sent")
     s.commit()
     return _status(s, insp)
+
+
+# ---------- Tesla Vehicle Condition Report: the seller signs in to Tesla on a link the inspector shows (app/tesla.py) ----------
+
+class TeslaLinkIn(BaseModel):
+    name: str = ""
+    vin: str | None = None
+
+
+def _tesla_link(s: Session, inspection_id: str, me: team.Member | None) -> TeslaLink | None:
+    row = s.get(TeslaLink, inspection_id)
+    if row is None:
+        return None
+    if row.member_id != (me.id if me is not None else None) and not (me is None and not team.enabled()):
+        raise HTTPException(status_code=404, detail="No such link")
+    return row
+
+
+def _tesla_status(row: TeslaLink, fresh: bool = False) -> dict:
+    out = {"url": row.url, "status": "unknown"}
+    try:
+        r = tesla.result(row.record_id, fresh=fresh)
+        out["status"] = r.get("status", "unknown")
+        if r.get("failure_code"):
+            out["failure_code"] = r["failure_code"]
+    except tesla.TeslaError:
+        log.warning("Tesla report service: status of %s not read", row.inspection_id)
+    return out
+
+
+@api.post("/inspections/{inspection_id}/tesla-link")
+def tesla_link(inspection_id: InspectionId, body: TeslaLinkIn, s: DB, me: Me):
+    """the seller's sign-in link for this inspection: the one made before, or a new one"""
+    if not tesla.enabled():
+        raise HTTPException(status_code=404, detail="The Tesla report is not set up")
+    insp = s.get(Inspection, inspection_id)
+    if insp is not None and not _mine(insp, me):
+        raise HTTPException(status_code=404, detail="No such inspection")
+    row = _tesla_link(s, inspection_id, me)
+    if row is None:
+        vin = re.sub(r"[^A-Z0-9]", "", (body.vin or "").upper())
+        try:
+            made = tesla.create_link(body.name.strip()[:60], vin if len(vin) == 17 else None)
+        except tesla.TeslaError:
+            log.exception("Tesla report service: link for %s", inspection_id)
+            raise HTTPException(status_code=502, detail="The Tesla report service was not reached. Try again.")
+        row = TeslaLink(inspection_id=inspection_id, member_id=me.id if me is not None else None, record_id=made["id"], url=made["url"])
+        s.add(row)
+        s.commit()
+    return _tesla_status(row)
+
+
+@api.get("/inspections/{inspection_id}/tesla-link")
+def tesla_link_status(inspection_id: InspectionId, s: DB, me: Me):
+    row = _tesla_link(s, inspection_id, me)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No link")
+    return _tesla_status(row, fresh=True)
 
 
 # ---------- scheduler appointments and the car brief (docs/12-scheduler-sync.md) ----------

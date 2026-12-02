@@ -10,6 +10,7 @@ import '../data/ql.dart';
 import '../logic/insp.dart';
 import '../services/media.dart';
 import '../services/store.dart';
+import '../widgets/tesla_link.dart';
 import '../widgets/ui.dart';
 import 'home.dart';
 
@@ -131,6 +132,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           ],
         ]),
         visitCard(st),
+        if (isTesla(st)) TeslaReportSection(id),
         Section(title: 'VIN and mileage', trailing: vals['idconf'] == true && idReady(st) ? okVal('Confirmed') : const Text('Required', style: TextStyle(color: amber, fontWeight: FontWeight.w700)), children: [
           Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('VIN', style: TextStyle(color: muted, fontSize: 12)), Text(vin.isEmpty ? '–' : vin, style: const TextStyle(fontFamily: 'monospace', fontSize: 17, fontWeight: FontWeight.w700))])),

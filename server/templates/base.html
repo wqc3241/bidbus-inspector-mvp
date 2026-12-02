@@ -158,6 +158,20 @@ a { color: inherit; }
 .spec2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; margin: 0; }
 .spec2 dt { font-size: 12px; color: #595959; margin-bottom: 4px; }
 .spec2 dd { margin: 0; font-size: 14px; font-weight: 600; word-break: break-all; }
+/* the seller's Tesla reading (macro vhs) */
+.vhs-src { font-size: 12px; color: #595959; margin: 0 0 12px; }
+.vhs-g { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 0; }
+.vhs-g dt { font-size: 12px; color: #595959; margin-bottom: 2px; } .vhs-g dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.vhs-g dd.ex { color: #dc2626; } .vhs-g small { display: block; font-size: 12px; color: #595959; margin-top: 2px; } .vhs-g .w2 { grid-column: span 2; }
+.vhs-b { margin-top: 16px; padding-top: 16px; border-top: 1px solid #eee; font-size: 14px; }
+.vhs-b h4 { font-size: 12px; font-weight: 400; color: #595959; margin: 0 0 8px; }
+.vhs-w { display: grid; gap: 16px; } .vhs-w b { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.vhs-v { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+.vhs-v:last-child { border-bottom: 0; } .vhs-v > div { grid-column: 1 / -1; }
+.vhs-v .tag { justify-self: start; border: 1px solid #e5e5e5; border-radius: 4px; padding: 0 8px; font-size: 12px; color: #595959; }
+.vhs details summary { cursor: pointer; font-weight: 600; margin-top: 8px; list-style: none; } .vhs details summary::-webkit-details-marker { display: none; }
+.vhs details[open] summary { font-size: 0; margin: 0; } .vhs-fold:has(+ details[open]) { display: none; }
+@media (min-width: 720px) { .vhs-g { grid-template-columns: repeat(4, 1fr); } .vhs-g.c2 { grid-template-columns: 1fr 1fr; } .vhs-w { grid-template-columns: repeat(3, 1fr); } }
 </style>
 </head>
 <body class="{% block page %}{% endblock %}">
