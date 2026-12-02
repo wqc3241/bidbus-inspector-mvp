@@ -75,15 +75,19 @@ class _LinkSheetState extends ConsumerState<_LinkSheet> {
   }
 
   // the link (made once per inspection on the server) and its status
+  bool _busy = false; // one call at a time: a slow first call is not followed by a second one that makes another link
   Future<void> _get() async {
     final st = store.ins[widget.id];
-    if (st == null) return;
+    if (st == null || _busy) return;
+    _busy = true;
     try {
       final r = (st['tesla'] as Map?)?['url'] == null ? await store.api.teslaLink(widget.id, carLine(st), _vin(st)) : await store.api.teslaStatus(widget.id);
       store.mut(widget.id, (s) => s['tesla'] = r);
       if (mounted && _error != null) setState(() => _error = null);
     } catch (e) {
       if (mounted) setState(() => _error = apiError(e));
+    } finally {
+      _busy = false;
     }
   }
 

@@ -42,8 +42,11 @@ def create_link(name: str, vin: str | None) -> dict:
 
 def result(record_id: str, fresh: bool = False) -> dict:
     """{status: none | reading | connected | failed, failure_code?, report?}"""
+    t = time.monotonic()
+    for k in [k for k, (at, _) in _cache.items() if t - at >= CACHE_S]:  # expired entries go, so readings are not kept in memory
+        _cache.pop(k, None)
     hit = _cache.get(record_id)
-    if hit and not fresh and time.monotonic() - hit[0] < CACHE_S:
+    if hit and not fresh:
         return hit[1]
     out = _call("GET", f"/internal/inspection/{record_id}")
     _cache[record_id] = (time.monotonic(), out)

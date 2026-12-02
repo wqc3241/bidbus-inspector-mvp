@@ -93,3 +93,12 @@ def test_report_without_the_service(client, service, monkeypatch):
     monkeypatch.setattr(tesla, "result", down)
     r = client.get(f"/r/{token}/dealer")
     assert r.status_code == 200 and "Vehicle Health Status" not in r.text
+
+
+def test_cache_drops_old_readings(monkeypatch):
+    tesla._cache.clear()
+    monkeypatch.setattr(tesla, "_call", lambda method, path, **kw: {"status": "connected", "report": REPORT})
+    tesla.result("a" * 16)
+    tesla._cache["a" * 16] = (tesla._cache["a" * 16][0] - tesla.CACHE_S - 1, tesla._cache["a" * 16][1])
+    tesla.result("b" * 16)
+    assert list(tesla._cache) == ["b" * 16]

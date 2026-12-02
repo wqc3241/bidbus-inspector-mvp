@@ -13,6 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, He
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import ai, bidbus, config, email, hotspots, reports, spin, storage, team, tesla
@@ -379,7 +380,11 @@ def tesla_link(inspection_id: InspectionId, body: TeslaLinkIn, s: DB, me: Me):
             raise HTTPException(status_code=502, detail="The Tesla report service was not reached. Try again.")
         row = TeslaLink(inspection_id=inspection_id, member_id=me.id if me is not None else None, record_id=made["id"], url=made["url"])
         s.add(row)
-        s.commit()
+        try:
+            s.commit()
+        except IntegrityError:  # a second call made one at the same time: that one is kept
+            s.rollback()
+            row = _tesla_link(s, inspection_id, me)
     return _tesla_status(row)
 
 
