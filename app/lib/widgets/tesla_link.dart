@@ -1,18 +1,18 @@
-// Tesla only: the seller's Vehicle Condition Report. The inspector shows a QR code (or shares the link); the seller
-// signs in to Tesla on their own phone and Bidbus reads the car once. The reading goes on both reports (server app/tesla.py).
-import 'dart:async';
+// Tesla only: the seller's Vehicle Condition Report. The inspector taps the row and the phone's Messages app opens with
+// the seller's link written to the seller's number; the seller signs in to Tesla whenever they like and Bidbus reads
+// the car once. Nothing in the inspection waits for it: the reports show the reading once it is there (server app/tesla.py).
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/ql.dart';
 import '../logic/insp.dart';
 import '../screens/home.dart' show carLine;
 import '../services/api.dart';
 import '../services/store.dart';
+import '../services/team.dart';
 import 'ui.dart';
 
 bool isTesla(J st) => '${(st['car'] as Map?)?['make'] ?? ''}'.toLowerCase() == 'tesla';
@@ -27,65 +27,67 @@ String _vin(J st) {
   return '';
 }
 
+// the seller's phone from the appointment, when the inspection has one
+String _phone(J st) {
+  final k = (st['appt'] as Map?)?['key'];
+  if (k == null) return '';
+  for (final a in team.appts) {
+    if (a['key'] == k) {
+      final d = '${a['seller_phone'] ?? ''}'.replaceAll(RegExp(r'[^\d+]'), '');
+      return d.length == 10 ? '+1$d' : d;
+    }
+  }
+  return '';
+}
+
+// Messages with the link written in: iOS takes the body after '&', Android after '?'
+Uri smsUri(String phone, String url) {
+  final body = Uri.encodeComponent('Add your Vehicle Condition Report to your Bidbus listing: $url');
+  return Uri.parse('sms:$phone${Platform.isIOS ? '&' : '?'}body=$body');
+}
+
 Widget _value(J? t) => switch (t?['status']) {
       'connected' => okVal('Added'),
       'reading' => plainVal('Reading'),
       'failed' => alertVal(amber, 'Not added'),
-      _ => plainVal('Not connected'),
+      _ => plainVal(t?['url'] == null ? 'Send link' : 'Link sent'),
     };
 
-class TeslaReportSection extends ConsumerWidget {
+class TeslaReportSection extends ConsumerStatefulWidget {
   final String id;
   const TeslaReportSection(this.id, {super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final st = ref.watch(storeProvider).ins[id]!, t = st['tesla'] as J?;
-    return Section(children: [
-      RowList([
-        RowBtn('Vehicle Condition Report', _value(t),
-            sub: t?['status'] == 'failed' ? _failed[t?['failure_code']] ?? _failed['unreachable'] : null,
-            onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.white, builder: (_) => _LinkSheet(id))),
-      ]),
-    ]);
-  }
+  ConsumerState<TeslaReportSection> createState() => _TeslaReportSectionState();
 }
 
-class _LinkSheet extends ConsumerStatefulWidget {
-  final String id;
-  const _LinkSheet(this.id);
-  @override
-  ConsumerState<_LinkSheet> createState() => _LinkSheetState();
-}
-
-class _LinkSheetState extends ConsumerState<_LinkSheet> {
-  Timer? _poll;
-  String? _error;
+class _TeslaReportSectionState extends ConsumerState<TeslaReportSection> {
+  bool _busy = false; // one call at a time: a slow first call is not followed by a second one that makes another link
 
   @override
   void initState() {
     super.initState();
-    _get();
-    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _get());
+    if ((store.ins[widget.id]?['tesla'] as Map?)?['url'] != null) _status();
   }
 
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
+  // the latest status, for the row
+  Future<void> _status() async {
+    try {
+      final r = await store.api.teslaStatus(widget.id);
+      store.mut(widget.id, (s) => s['tesla'] = r);
+    } catch (_) {}
   }
 
-  // the link (made once per inspection on the server) and its status
-  bool _busy = false; // one call at a time: a slow first call is not followed by a second one that makes another link
-  Future<void> _get() async {
+  // the link (made once per inspection on the server), then Messages to the seller
+  Future<void> _send() async {
     final st = store.ins[widget.id];
     if (st == null || _busy) return;
     _busy = true;
     try {
-      final r = (st['tesla'] as Map?)?['url'] == null ? await store.api.teslaLink(widget.id, carLine(st), _vin(st)) : await store.api.teslaStatus(widget.id);
+      final r = await store.api.teslaLink(widget.id, carLine(st), _vin(st));
       store.mut(widget.id, (s) => s['tesla'] = r);
-      if (mounted && _error != null) setState(() => _error = null);
+      await launchUrl(smsUri(_phone(st), '${r['url']}'));
     } catch (e) {
-      if (mounted) setState(() => _error = apiError(e));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiError(e))));
     } finally {
       _busy = false;
     }
@@ -93,28 +95,12 @@ class _LinkSheetState extends ConsumerState<_LinkSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final t = ref.watch(storeProvider).ins[widget.id]?['tesla'] as J?, url = t?['url'] as String?;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const Expanded(child: Text('Vehicle Condition Report', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-            _value(t),
-          ]),
-          const SizedBox(height: 16),
-          if (url != null)
-            Center(child: QrImageView(data: url, size: 240, backgroundColor: Colors.white))
-          else
-            SizedBox(height: 240, child: Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!, style: const TextStyle(color: red)))),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: url == null ? null : () => SharePlus.instance.share(ShareParams(uri: Uri.parse(url))),
-            icon: const Icon(LucideIcons.share, size: 18),
-            label: const Text('Share link'),
-          ),
-        ]),
-      ),
-    );
+    final t = ref.watch(storeProvider).ins[widget.id]!['tesla'] as J?;
+    return Section(children: [
+      RowList([
+        RowBtn('Vehicle Condition Report', _value(t),
+            sub: t?['status'] == 'failed' ? _failed[t?['failure_code']] ?? _failed['unreachable'] : null, onTap: _send),
+      ]),
+    ]);
   }
 }
