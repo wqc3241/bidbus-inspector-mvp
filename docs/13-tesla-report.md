@@ -1,12 +1,13 @@
 # Tesla Vehicle Condition Report
 
-Tesla only. During the inspection the seller signs in to Tesla on their own phone, and Bidbus reads the car once.
-The reading shows on both reports.
+Tesla only. The inspector sends the seller a link; the seller signs in to Tesla on their own phone whenever they like,
+and Bidbus reads the car once. Nothing in the inspection waits for it. The reading shows on both reports once it is there.
 
 ## Flow
 
-1. On Check ID or Summary, the inspector taps **Vehicle Condition Report**. The app shows a QR code of the seller's
-   link, with **Share link**. The row's value is Not connected, Reading, Added or Not added (with the reason).
+1. On Check ID or Summary, the inspector taps **Vehicle Condition Report**. Messages opens with the seller's link
+   written to the seller's number (from the appointment); the inspector taps Send. The row's value is Send link,
+   Link sent, Reading, Added or Not added (with the reason). The link works for 30 days.
 2. The seller opens the link: the seller app's Vehicle Condition Report page (what is read, the agreement, Connect your car),
    signs in on Tesla's page, and comes back to Reading your car, then Vehicle Condition Report added.
 3. With a 17-character VIN (typed, else read from the photo), only that car is read. Another account gives
@@ -23,4 +24,4 @@ status with `GET`), keeps only the link (`tesla_links`), and asks for the readin
 Tesla is stored here; the service deletes a reading 30 days after the read, and the section then leaves the report.
 
 Variables: `TESLA_REPORT_URL` (the service's seller site) and `TESLA_REPORT_KEY` (its `INTERNAL_KEY`). Without them
-the row's sheet says the Tesla report is not set up.
+tapping the row says the Tesla report is not set up.
