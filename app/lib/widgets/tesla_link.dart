@@ -1,6 +1,7 @@
 // Tesla only: the seller's Vehicle Condition Report. The inspector taps the row and the phone's Messages app opens with
 // the seller's link written to the seller's number; the seller signs in to Tesla whenever they like and Bidbus reads
 // the car once. Nothing in the inspection waits for it: the reports show the reading once it is there (server app/tesla.py).
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -60,13 +61,36 @@ class TeslaReportSection extends ConsumerStatefulWidget {
   ConsumerState<TeslaReportSection> createState() => _TeslaReportSectionState();
 }
 
-class _TeslaReportSectionState extends ConsumerState<TeslaReportSection> {
+class _TeslaReportSectionState extends ConsumerState<TeslaReportSection> with WidgetsBindingObserver {
   bool _busy = false; // one call at a time: a slow first call is not followed by a second one that makes another link
+  Timer? _poll;
+
+  // while a link is out and no result is in, the row asks every 10 s (and on coming back to the app)
+  bool get _waiting {
+    final t = store.ins[widget.id]?['tesla'] as Map?;
+    return t?['url'] != null && t?['status'] != 'connected' && t?['status'] != 'failed';
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if ((store.ins[widget.id]?['tesla'] as Map?)?['url'] != null) _status();
+    _poll = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_waiting) _status();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed && (store.ins[widget.id]?['tesla'] as Map?)?['url'] != null) _status();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   // the latest status, for the row
