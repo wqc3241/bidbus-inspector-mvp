@@ -32,3 +32,18 @@
 {% macro shots(row) %}{% if row.shots %}<dd class="shots">{% for x in row.shots %}<a class="dth scr" href="{{ x.src }}" title="{{ x.lbl }}"><img src="{{ x.src }}" alt="{{ x.lbl }}" loading="lazy"></a>{% endfor %}</dd>{% endif %}{% endmacro %}
 
 {% macro reads(row) %}{% for x in row.reads %}<dd class="neu"><span>{{ x.icon }}</span><div class="dtxt">{{ x.text }}<small>{{ x.sub }}</small></div></dd>{% endfor %}{% endmacro %}
+
+{# the seller's Tesla reading (app/tesla.py section): the dealer site's Vehicle Health Status card #}
+{% macro vhs(t, seller=false) %}<div class="vhs">
+{%- if t.source %}<p class="vhs-src">All data comes from Tesla, read on {{ t.source }}, the day the seller authorized the check. Items can differ or be missing depending on the model year. For reference only{{ '.' if seller else ', not a guarantee.' }}</p>{% endif %}
+<dl class="vhs-g">{% for k, v in t.top %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
+{%- if t.built %}<div class="vhs-b"><h4>Vehicle as built</h4><dl class="vhs-g">{% for k, v in t.built %}<div{% if k == "Trim" %} class="w2"{% endif %}><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl></div>{% endif %}
+{%- if t.features %}<div class="vhs-b"><h4>Features</h4>{% for f in t.features[:8] %}<div>{{ f }}</div>{% endfor %}
+ {%- if t.features|length > 8 %}<details><summary>Show all</summary>{% for f in t.features[8:] %}<div>{{ f }}</div>{% endfor %}</details>{% endif %}</div>{% endif %}
+{%- if t.warranties %}<div class="vhs-b"><h4>Warranty</h4><div class="vhs-w">{% for w in t.warranties %}<div><b>{{ w.name }}</b><dl class="vhs-g c2">{% for label, value, note, ex in w.cells %}<div><dt>{{ label }}</dt><dd{% if ex %} class="ex"{% endif %}>{{ value }}</dd><small>{{ note }}</small></div>{% endfor %}</dl></div>{% endfor %}</div></div>{% endif %}
+{%- if t.visits %}<div class="vhs-b"><h4>Service history · {{ t.visits|length }} visit{{ "s" if t.visits|length != 1 }}</h4>
+ <p class="vhs-src">All records come from Tesla. Work done at a shop outside Tesla is not included, so this may not be the car's full service history. Only visits under the current owner are shown.</p>
+ {%- macro visit(v, all) %}<div class="vhs-v"><b>{{ v.date }}</b><span class="tag">{{ v.type }}</span><div>{% for x in (v.work if all else v.work[:6]) %}<div>{{ x }}</div>{% endfor %}</div></div>{% endmacro %}
+ {%- if t.fold %}<div class="vhs-fold">{% for v in t.visits[:3] %}{{ visit(v, false) }}{% endfor %}</div><details class="vhs-all"><summary>Show all</summary>{% for v in t.visits %}{{ visit(v, true) }}{% endfor %}</details>
+ {%- else %}{% for v in t.visits %}{{ visit(v, true) }}{% endfor %}{% endif %}</div>{% endif %}
+</div>{% endmacro %}

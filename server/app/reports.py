@@ -11,10 +11,10 @@ from markupsafe import Markup, escape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import config, hotspots, spin, storage
+from . import config, hotspots, spin, storage, tesla
 from .cr import CAT, PAINT_SHOWN, SPIN_SLOTS, build_cr
 from .email import car_line, inspected_when
-from .db import Inspection, get_session
+from .db import Inspection, TeslaLink, get_session
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/r")
@@ -217,6 +217,19 @@ def view(insp: Inspection) -> dict:
             "overall": cr["overall_condition"], "note": (cr["inspector_note"] or "").strip(), "specs": specs}
 
 
+def tesla_section(s: Session, insp: Inspection) -> dict | None:
+    """the seller's Tesla reading for this inspection, when the seller signed in on the inspector's link and it was read"""
+    row = s.get(TeslaLink, insp.id) if tesla.enabled() else None
+    if row is None:
+        return None
+    try:
+        r = tesla.result(row.record_id)
+    except tesla.TeslaError:
+        log.warning("Tesla report service: reading of %s not read", insp.id)
+        return None
+    return tesla.section(r.get("report")) if r.get("status") == "connected" else None
+
+
 def _built(token: str, s: Session) -> Inspection:
     insp = s.scalar(select(Inspection).where(Inspection.report_token == token))
     if not insp or not insp.cr:
@@ -226,12 +239,14 @@ def _built(token: str, s: Session) -> Inspection:
 
 @router.get("/{token}/seller")
 def seller(token: str, request: Request, s: Session = Depends(get_session)):
-    return templates.TemplateResponse(request, "seller.html", view(_built(token, s)))
+    insp = _built(token, s)
+    return templates.TemplateResponse(request, "seller.html", view(insp) | {"tesla": tesla_section(s, insp)})
 
 
 @router.get("/{token}/dealer")
 def dealer(token: str, request: Request, s: Session = Depends(get_session)):
-    return templates.TemplateResponse(request, "dealer.html", view(_built(token, s)))
+    insp = _built(token, s)
+    return templates.TemplateResponse(request, "dealer.html", view(insp) | {"tesla": tesla_section(s, insp)})
 
 
 @router.get("/{token}/media/{name}")

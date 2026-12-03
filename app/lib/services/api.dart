@@ -33,6 +33,11 @@ class Api {
   Future<Response> complete(String id) => dio.post('/api/inspections/$id/complete', options: Options(validateStatus: (s) => s != null && s < 500));
   Future<void> resend(String id) => dio.post('/api/inspections/$id/resend-email');
 
+  // Tesla only: the seller's sign-in link for the Vehicle Condition Report, and its status
+  Future<Map<String, dynamic>> teslaLink(String id, String name, String vin) async =>
+      (await dio.post('/api/inspections/$id/tesla-link', data: {'name': name, 'vin': vin})).data;
+  Future<Map<String, dynamic>> teslaStatus(String id) async => (await dio.get('/api/inspections/$id/tesla-link')).data;
+
   // scheduler sign-in and appointments
   Future<void> sendCode(String email) => dio.post('/api/auth/code', data: {'email': email});
   Future<Map<String, dynamic>> verifyCode(String email, String code) async => (await dio.post('/api/auth/verify', data: {'email': email, 'code': code})).data;

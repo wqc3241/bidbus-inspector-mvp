@@ -17,6 +17,7 @@ import '../logic/insp.dart';
 import '../services/media.dart' show here;
 import '../services/store.dart';
 import '../services/team.dart';
+import '../widgets/tesla_link.dart';
 import '../widgets/ui.dart';
 import 'home.dart';
 
@@ -168,6 +169,7 @@ class _CheckIdScreenState extends ConsumerState<CheckIdScreen> {
             Row(children: [card('ph_family', 'Proof of family relationship'), const Spacer()]),
           ],
         ]),
+        if (isTesla(st)) TeslaReportSection(id),
       ]),
       bottomNavigationBar: BottomBar(st['owner'] == 'No'
           ? PBtn('End the visit', () => endVisit(context, id), icon: LucideIcons.ban, color: const Color(0xFFDC2626))

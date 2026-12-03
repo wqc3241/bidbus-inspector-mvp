@@ -57,6 +57,17 @@ class File(Base):
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class TeslaLink(Base):
+    """the seller's Tesla sign-in link of a Tesla inspection (app/tesla.py); made before the inspection row exists"""
+    __tablename__ = "tesla_links"
+
+    inspection_id: Mapped[str] = mapped_column(String(36), primary_key=True)  # the phone's inspection UUID
+    member_id: Mapped[str | None] = mapped_column(String(36))  # the inspector who made it (scheduler sign-in), or none with the passcode
+    record_id: Mapped[str] = mapped_column(String(16))  # the Tesla report service's record
+    url: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 def get_session():
     with SessionLocal() as s:
         yield s
